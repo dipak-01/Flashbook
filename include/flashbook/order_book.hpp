@@ -38,6 +38,8 @@ public:
     [[nodiscard]] const AskBook& asks() const noexcept { return asks_; }
 
 protected:
+    friend class MatchingEngine;
+
     struct OrderLocation {
         Side side;
         Price price;
