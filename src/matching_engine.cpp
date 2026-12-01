@@ -56,8 +56,7 @@ void MatchingEngine::match_against(Order& incoming,
 
 SubmitResult MatchingEngine::submit_order(Order order) {
     SubmitResult result;
-    if (!order.is_valid() || order.type != OrderType::Limit ||
-        book_.has_order(order.id)) {
+    if (!order.is_valid() || book_.has_order(order.id)) {
         result.status = OrderStatus::Rejected;
         result.remaining_quantity = order.quantity;
         return result;
@@ -66,7 +65,14 @@ SubmitResult MatchingEngine::submit_order(Order order) {
     order.remaining_quantity = order.quantity;
     order.status = OrderStatus::New;
 
-    if (order.side == Side::Buy) {
+    if (order.type == OrderType::Market) {
+        auto always_cross = [](Price) { return true; };
+        if (order.side == Side::Buy) {
+            match_against(order, book_.asks_, always_cross, result.trades);
+        } else {
+            match_against(order, book_.bids_, always_cross, result.trades);
+        }
+    } else if (order.side == Side::Buy) {
         const Price limit_price = order.price;
         match_against(
             order,
@@ -88,6 +94,12 @@ SubmitResult MatchingEngine::submit_order(Order order) {
     if (order.remaining_quantity == 0) {
         order.status = OrderStatus::Filled;
         result.status = OrderStatus::Filled;
+    } else if (order.type == OrderType::Market) {
+        // Unfilled market order remainder never rests in the book.
+        order.status = (result.filled_quantity > 0)
+                           ? OrderStatus::PartiallyFilled
+                           : OrderStatus::Cancelled;
+        result.status = order.status;
     } else {
         order.status = (result.filled_quantity > 0)
                            ? OrderStatus::PartiallyFilled
@@ -97,6 +109,10 @@ SubmitResult MatchingEngine::submit_order(Order order) {
     }
 
     return result;
+}
+
+bool MatchingEngine::cancel_order(OrderId id) {
+    return book_.cancel_order(id);
 }
 
 } // namespace flashbook

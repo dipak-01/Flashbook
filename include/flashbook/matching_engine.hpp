@@ -20,8 +20,11 @@ class MatchingEngine {
 public:
     MatchingEngine() = default;
 
-    // Submits a new order to the matching engine and returns execution details.
+    // Submits a new order (Limit or Market) to the matching engine.
     SubmitResult submit_order(Order order);
+
+    // Cancels a resting order by ID. Returns false if not found.
+    bool cancel_order(OrderId id);
 
     [[nodiscard]] const OrderBook& book() const noexcept { return book_; }
     [[nodiscard]] TradeId trade_count() const noexcept { return next_trade_id_ - 1; }

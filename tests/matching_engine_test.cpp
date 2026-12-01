@@ -100,4 +100,44 @@ TEST(MatchingEnginePhase2Test, EnforcesPriceTimePriorityAcrossLevels) {
     EXPECT_EQ(engine.book().volume_at(Side::Sell, 10060), 7U);
 }
 
+TEST(MatchingEnginePhase3Test, CancelsRestingOrderAndRemovesEmptyPriceLevel) {
+    MatchingEngine engine;
+    engine.submit_order({1, Side::Buy, OrderType::Limit, 10000, 10, 1});
+    engine.submit_order({2, Side::Buy, OrderType::Limit, 10010, 20, 2});
+
+    EXPECT_TRUE(engine.cancel_order(2));
+    EXPECT_FALSE(engine.cancel_order(2));
+    EXPECT_FALSE(engine.book().has_order(2));
+    EXPECT_EQ(engine.book().best_bid(), 10000);
+    EXPECT_EQ(engine.book().bid_level_count(), 1U);
+
+    EXPECT_TRUE(engine.cancel_order(1));
+    EXPECT_EQ(engine.book().order_count(), 0U);
+    EXPECT_FALSE(engine.book().best_bid().has_value());
+}
+
+TEST(MatchingEnginePhase3Test, MarketOrderSweepsBookAndDoesNotRest) {
+    MatchingEngine engine;
+    engine.submit_order({1, Side::Sell, OrderType::Limit, 10050, 10, 1});
+    engine.submit_order({2, Side::Sell, OrderType::Limit, 10070, 15, 2});
+
+    auto res = engine.submit_order({3, Side::Buy, OrderType::Market, 0, 30, 3});
+    EXPECT_EQ(res.status, OrderStatus::PartiallyFilled);
+    EXPECT_EQ(res.filled_quantity, 25U);
+    EXPECT_EQ(res.remaining_quantity, 5U);
+    ASSERT_EQ(res.trades.size(), 2U);
+    EXPECT_EQ(res.trades[0].price, 10050);
+    EXPECT_EQ(res.trades[1].price, 10070);
+
+    // Unfilled market remainder must not rest on the bid book.
+    EXPECT_EQ(engine.book().order_count(), 0U);
+    EXPECT_FALSE(engine.book().has_order(3));
+
+    // Market order on empty book is cancelled with 0 fills.
+    auto empty_mkt = engine.submit_order({4, Side::Sell, OrderType::Market, 0, 10, 4});
+    EXPECT_EQ(empty_mkt.status, OrderStatus::Cancelled);
+    EXPECT_EQ(empty_mkt.filled_quantity, 0U);
+    EXPECT_TRUE(empty_mkt.trades.empty());
+}
+
 } // namespace flashbook::test

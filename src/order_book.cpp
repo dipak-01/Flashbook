@@ -11,6 +11,17 @@ bool OrderBook::insert_into_book(BookT& book, const Order& order) {
 }
 
 template <typename BookT>
+void OrderBook::erase_from_book(BookT& book, const OrderLocation& loc) {
+    auto level_it = book.find(loc.price);
+    if (level_it != book.end()) {
+        level_it->second.erase(loc.iterator);
+        if (level_it->second.empty()) {
+            book.erase(level_it);
+        }
+    }
+}
+
+template <typename BookT>
 Quantity OrderBook::level_volume(const BookT& book, Price price) noexcept {
     auto it = book.find(price);
     if (it == book.end()) {
@@ -35,6 +46,23 @@ bool OrderBook::add_order(const Order& order) {
         return insert_into_book(bids_, order);
     }
     return insert_into_book(asks_, order);
+}
+
+bool OrderBook::cancel_order(OrderId id) {
+    auto it = order_index_.find(id);
+    if (it == order_index_.end()) {
+        return false;
+    }
+
+    const OrderLocation loc = it->second;
+    order_index_.erase(it);
+
+    if (loc.side == Side::Buy) {
+        erase_from_book(bids_, loc);
+    } else {
+        erase_from_book(asks_, loc);
+    }
+    return true;
 }
 
 bool OrderBook::has_order(OrderId id) const noexcept {

@@ -22,6 +22,10 @@ public:
     // Returns false if the order is invalid, not a limit order, or has a duplicate ID.
     bool add_order(const Order& order);
 
+    // Cancels and removes a resting order by ID in O(1) average time.
+    // Returns false if the order ID is not found.
+    bool cancel_order(OrderId id);
+
     [[nodiscard]] bool has_order(OrderId id) const noexcept;
     [[nodiscard]] const Order* get_order(OrderId id) const noexcept;
 
@@ -48,6 +52,9 @@ protected:
 
     template <typename BookT>
     bool insert_into_book(BookT& book, const Order& order);
+
+    template <typename BookT>
+    void erase_from_book(BookT& book, const OrderLocation& loc);
 
     template <typename BookT>
     [[nodiscard]] static Quantity level_volume(const BookT& book, Price price) noexcept;
