@@ -15,6 +15,7 @@ add_compile_options(-Wall -Wextra -Wpedantic)
 add_library(flashbook_core
     src/order_book.cpp
     src/matching_engine.cpp
+    src/fast_matching_engine.cpp
 )
 target_include_directories(flashbook_core
     PUBLIC
@@ -41,6 +42,7 @@ add_executable(flashbook_tests
     tests/order_book_test.cpp
     tests/matching_engine_test.cpp
     tests/edge_cases_test.cpp
+    tests/fast_engine_test.cpp
 )
 target_link_libraries(flashbook_tests
     PRIVATE

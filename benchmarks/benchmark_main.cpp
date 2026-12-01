@@ -1,3 +1,4 @@
+#include "flashbook/fast_matching_engine.hpp"
 #include "flashbook/matching_engine.hpp"
 #include "flashbook/workload.hpp"
 
@@ -14,6 +15,7 @@
 namespace {
 
 struct BenchResult {
+    std::string engine_name;
     std::string name;
     std::size_t num_events{0};
     double elapsed_ms{0.0};
@@ -40,19 +42,27 @@ std::size_t read_rss_kb() {
 }
 
 template <typename EngineT>
-BenchResult run_benchmark(const std::string& name,
+BenchResult run_benchmark(const std::string& engine_name,
+                          const std::string& name,
                           const flashbook::WorkloadConfig& cfg) {
     const auto events = flashbook::WorkloadGenerator::generate(cfg);
     std::vector<std::uint64_t> latencies_ns;
     latencies_ns.reserve(events.size());
 
     EngineT engine;
+    std::vector<flashbook::Trade> trades_buf;
+    trades_buf.reserve(64);
 
     const auto total_start = std::chrono::steady_clock::now();
     for (const auto& ev : events) {
         const auto t0 = std::chrono::steady_clock::now();
         if (ev.kind == flashbook::WorkloadEvent::Kind::Submit) {
-            [[maybe_unused]] auto res = engine.submit_order(ev.order);
+            if constexpr (std::is_same_v<EngineT, flashbook::FastMatchingEngine>) {
+                trades_buf.clear();
+                [[maybe_unused]] auto res = engine.submit_order(ev.order, trades_buf);
+            } else {
+                [[maybe_unused]] auto res = engine.submit_order(ev.order);
+            }
         } else {
             [[maybe_unused]] bool ok = engine.cancel_order(ev.cancel_id);
         }
@@ -77,6 +87,7 @@ BenchResult run_benchmark(const std::string& name,
     };
 
     BenchResult r;
+    r.engine_name = engine_name;
     r.name = name;
     r.num_events = events.size();
     r.elapsed_ms = elapsed_s * 1000.0;
@@ -111,7 +122,8 @@ int main(int argc, char** argv) {
     std::vector<BenchResult> results;
     results.reserve(suites.size());
 
-    std::cout << std::left << std::setw(26) << "Scenario"
+    std::cout << std::left << std::setw(11) << "Engine"
+              << std::setw(26) << "Scenario"
               << std::right << std::setw(10) << "Events"
               << std::setw(14) << "Ops/sec"
               << std::setw(10) << "p50(ns)"
@@ -119,12 +131,12 @@ int main(int argc, char** argv) {
               << std::setw(11) << "p99.9(ns)"
               << std::setw(11) << "Trades"
               << std::setw(11) << "RSS(KB)" << '\n';
-    std::cout << std::string(103, '-') << '\n';
+    std::cout << std::string(114, '-') << '\n';
 
-    for (const auto& [name, cfg] : suites) {
-        const auto r = run_benchmark<flashbook::MatchingEngine>(name, cfg);
+    auto record_and_print = [&](const BenchResult& r) {
         results.push_back(r);
-        std::cout << std::left << std::setw(26) << r.name
+        std::cout << std::left << std::setw(11) << r.engine_name
+                  << std::setw(26) << r.name
                   << std::right << std::setw(10) << r.num_events
                   << std::setw(14) << std::fixed << std::setprecision(0) << r.throughput_ops
                   << std::setw(10) << r.p50_ns
@@ -132,15 +144,20 @@ int main(int argc, char** argv) {
                   << std::setw(11) << r.p999_ns
                   << std::setw(11) << r.trades
                   << std::setw(11) << r.rss_kb << '\n';
+    };
+
+    for (const auto& [name, cfg] : suites) {
+        record_and_print(run_benchmark<flashbook::MatchingEngine>("Baseline", name, cfg));
+        record_and_print(run_benchmark<flashbook::FastMatchingEngine>("Optimized", name, cfg));
     }
 
     if (!csv_path.empty()) {
         std::ofstream out(csv_path);
-        out << "scenario,events,elapsed_ms,ops_per_sec,p50_ns,p99_ns,p999_ns,trades,rss_kb\n";
+        out << "engine,scenario,events,elapsed_ms,ops_per_sec,p50_ns,p99_ns,p999_ns,trades,rss_kb\n";
         for (const auto& r : results) {
-            out << r.name << ',' << r.num_events << ',' << r.elapsed_ms << ','
-                << r.throughput_ops << ',' << r.p50_ns << ',' << r.p99_ns << ','
-                << r.p999_ns << ',' << r.trades << ',' << r.rss_kb << '\n';
+            out << r.engine_name << ',' << r.name << ',' << r.num_events << ','
+                << r.elapsed_ms << ',' << r.throughput_ops << ',' << r.p50_ns << ','
+                << r.p99_ns << ',' << r.p999_ns << ',' << r.trades << ',' << r.rss_kb << '\n';
         }
     }
 
