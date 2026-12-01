@@ -34,6 +34,7 @@ find_package(GTest REQUIRED)
 add_executable(flashbook_tests
     tests/order_book_test.cpp
     tests/matching_engine_test.cpp
+    tests/edge_cases_test.cpp
 )
 target_link_libraries(flashbook_tests
     PRIVATE

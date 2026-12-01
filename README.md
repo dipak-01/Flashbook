@@ -26,7 +26,7 @@ ctest --test-dir build --output-on-failure
 - [x] **Phase 1:** Core data structures, CMake setup, and baseline `OrderBook` insertion
 - [x] **Phase 2:** Matching engine, price-time priority, and partial fills
 - [x] **Phase 3:** Order cancellations and market orders
-- [ ] **Phase 4:** Comprehensive unit tests and edge cases
+- [x] **Phase 4:** Comprehensive unit tests and edge cases
 - [ ] **Phase 5:** Synthetic workload generation and benchmarking
 - [ ] **Phase 6:** Profiling (`perf`) and low-latency optimizations
 - [ ] **Phase 7:** Concurrency and lock-free SPSC ring buffer
