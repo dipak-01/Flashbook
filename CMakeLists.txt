@@ -27,6 +27,12 @@ add_executable(flashbook_cli
 )
 target_link_libraries(flashbook_cli PRIVATE flashbook_core)
 
+# Benchmark executable
+add_executable(flashbook_bench
+    benchmarks/benchmark_main.cpp
+)
+target_link_libraries(flashbook_bench PRIVATE flashbook_core)
+
 # Unit tests
 enable_testing()
 find_package(GTest REQUIRED)

@@ -27,7 +27,7 @@ ctest --test-dir build --output-on-failure
 - [x] **Phase 2:** Matching engine, price-time priority, and partial fills
 - [x] **Phase 3:** Order cancellations and market orders
 - [x] **Phase 4:** Comprehensive unit tests and edge cases
-- [ ] **Phase 5:** Synthetic workload generation and benchmarking
+- [x] **Phase 5:** Synthetic workload generation and benchmarking
 - [ ] **Phase 6:** Profiling (`perf`) and low-latency optimizations
 - [ ] **Phase 7:** Concurrency and lock-free SPSC ring buffer
 - [ ] **Phase 8:** Architecture documentation, benchmark results, and trade-offs
