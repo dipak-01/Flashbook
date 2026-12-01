@@ -11,6 +11,8 @@ endif()
 
 add_compile_options(-Wall -Wextra -Wpedantic)
 
+find_package(Threads REQUIRED)
+
 # Core library
 add_library(flashbook_core
     src/order_book.cpp
@@ -21,6 +23,7 @@ target_include_directories(flashbook_core
     PUBLIC
         $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
 )
+target_link_libraries(flashbook_core PUBLIC Threads::Threads)
 
 # Main executable
 add_executable(flashbook_cli
@@ -43,6 +46,7 @@ add_executable(flashbook_tests
     tests/matching_engine_test.cpp
     tests/edge_cases_test.cpp
     tests/fast_engine_test.cpp
+    tests/spsc_ring_buffer_test.cpp
 )
 target_link_libraries(flashbook_tests
     PRIVATE
